@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { daySlots, getRoom } from "@/lib/bookings";
 import { FACILITY_LABEL, POLICY, ROOM_TYPE_LABEL } from "@/lib/constants";
 import { addDays, isValidDateString, todayDhaka } from "@/lib/time";
-import { nowMinutesIf, str, toTimeline } from "@/lib/view";
+import { defaultBookingDate, nowMinutesIf, str, toTimeline } from "@/lib/view";
 import { baseUrl } from "@/lib/url";
 import { uuidSchema } from "@/lib/validation";
 import { BookingForm } from "@/components/client/BookingForm";
@@ -35,7 +35,7 @@ export default async function RoomPage({
   const today = todayDhaka();
   const maxDate = addDays(today, POLICY.maxDaysAhead);
   const d = str(sp.date);
-  const date = d && isValidDateString(d) && d >= today && d <= maxDate ? d : today;
+  const date = d && isValidDateString(d) && d >= today && d <= maxDate ? d : defaultBookingDate();
   const [user, slots] = await Promise.all([getCurrentUser(), daySlots([room.id], date)]);
   const roomUrl = `${await baseUrl()}/rooms/${room.id}`;
   const qr = await QRCode.toDataURL(roomUrl, { margin: 1, width: 240, color: { dark: "#13336b", light: "#ffffff" } });
@@ -64,6 +64,7 @@ export default async function RoomPage({
             capacity={room.capacity}
             date={date}
             today={today}
+            tomorrow={addDays(today, 1)}
             maxDate={maxDate}
             slots={toTimeline(slots.get(room.id), date)}
             initialStart={str(sp.start)}

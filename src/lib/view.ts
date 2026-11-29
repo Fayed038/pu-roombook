@@ -1,8 +1,8 @@
 import "server-only";
 import type { Slot } from "./bookings";
 import type { TimelineSlot } from "@/components/DayTimeline";
-import { dhakaDate, dhakaTime, todayDhaka } from "./time";
-import { toMinutes } from "./constants";
+import { addDays, dhakaDate, dhakaTime, todayDhaka } from "./time";
+import { POLICY, toMinutes } from "./constants";
 
 export function toTimeline(slots: Slot[] | undefined, date: string): TimelineSlot[] {
   return (slots ?? []).map((s) => ({
@@ -18,4 +18,16 @@ export function nowMinutesIf(date: string): number | null {
 
 export function str(v: string | string[] | undefined): string | undefined {
   return typeof v === "string" ? v : undefined;
+}
+
+/** True when no bookable start time is left today (e.g. after 8:30 PM). */
+export function todayIsOver(): boolean {
+  const now = toMinutes(dhakaTime(new Date()));
+  return now >= POLICY.closeHour * 60 - POLICY.minMinutes;
+}
+
+/** The day to show by default: today, or tomorrow once today's booking hours are over. */
+export function defaultBookingDate(): string {
+  const today = todayDhaka();
+  return todayIsOver() ? addDays(today, 1) : today;
 }

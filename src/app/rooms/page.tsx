@@ -4,7 +4,7 @@ import { SearchX, Users } from "lucide-react";
 import { daySlots, listBuildings, searchRooms } from "@/lib/bookings";
 import { FACILITIES, FACILITY_LABEL, ROOM_TYPES, ROOM_TYPE_LABEL, prettyTime, timeOptions, toMinutes } from "@/lib/constants";
 import { addDays, fmtDate, isValidDateString, todayDhaka } from "@/lib/time";
-import { nowMinutesIf, str, toTimeline } from "@/lib/view";
+import { defaultBookingDate, nowMinutesIf, str, todayIsOver, toTimeline } from "@/lib/view";
 import { DayTimeline, TimelineLegend } from "@/components/DayTimeline";
 
 export const metadata: Metadata = { title: "Find a room" };
@@ -13,7 +13,8 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const today = todayDhaka();
   const dateRaw = str(sp.date);
-  const date = dateRaw && isValidDateString(dateRaw) && dateRaw >= today ? dateRaw : today;
+  const date = dateRaw && isValidDateString(dateRaw) && dateRaw >= today ? dateRaw : defaultBookingDate();
+  const afterHours = date === today && todayIsOver();
   const times = timeOptions();
   let from = str(sp.from);
   let to = str(sp.to);
@@ -45,6 +46,11 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
             {fmtDate(new Date(`${date}T12:00:00+06:00`))}
             {from && to ? `, free ${prettyTime(from)} – ${prettyTime(to)}` : ""}. {rooms.length} {rooms.length === 1 ? "room" : "rooms"} match.
           </p>
+          {afterHours && (
+            <p className="mt-2 text-sm rounded-md bg-signal-soft border border-signal px-3 py-1.5 inline-block">
+              Today&apos;s booking hours are over. <Link href={`/rooms?date=${addDays(today, 1)}`} className="font-bold underline">Show tomorrow</Link>
+            </p>
+          )}
         </div>
         <TimelineLegend />
       </div>
@@ -64,7 +70,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
             <legend className="font-bold text-[0.9rem] mb-1.5">Free between</legend>
             <div className="grid grid-cols-2 gap-2">
               <select className="input tnum" name="from" defaultValue={from ?? ""} aria-label="From">
-                <option value="">Any time</option>
+                <option value="">From</option>
                 {times.slice(0, -1).map((t) => (
                   <option key={t} value={t}>
                     {prettyTime(t)}
@@ -72,7 +78,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
                 ))}
               </select>
               <select className="input tnum" name="to" defaultValue={to ?? ""} aria-label="To">
-                <option value="">Any time</option>
+                <option value="">To</option>
                 {times.slice(1).map((t) => (
                   <option key={t} value={t}>
                     {prettyTime(t)}
@@ -109,7 +115,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
             <label className="field">
               <span>Needs</span>
               <select className="input" name="facility" defaultValue={facility ?? ""}>
-                <option value="">Anything</option>
+                <option value="">Any</option>
                 {FACILITIES.map((f) => (
                   <option key={f} value={f}>
                     {FACILITY_LABEL[f]}

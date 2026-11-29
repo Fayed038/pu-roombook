@@ -20,6 +20,7 @@ export function BookingForm({
   capacity,
   date,
   today,
+  tomorrow,
   maxDate,
   slots,
   initialStart,
@@ -32,6 +33,7 @@ export function BookingForm({
   capacity: number;
   date: string;
   today: string;
+  tomorrow: string;
   maxDate: string;
   slots: TimelineSlot[];
   initialStart?: string;
@@ -58,6 +60,8 @@ export function BookingForm({
     [slots, start, end, validRange],
   );
   const pastStart = nowMinutes != null && start !== "" && toMinutes(start) <= nowMinutes;
+  // No start time left today (e.g. it's already 8:30 PM or later)
+  const dayOver = nowMinutes != null && nowMinutes >= POLICY.closeHour * 60 - POLICY.minMinutes;
   const tooLong = validRange && toMinutes(end) - toMinutes(start) > POLICY.maxMinutes;
 
   function pickStart(v: string) {
@@ -169,10 +173,21 @@ export function BookingForm({
           </div>
         )}
 
+        {dayOver && (
+          <div className="rounded-md bg-signal-soft border border-signal px-3 py-2.5 text-sm flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
+            <span>
+              Booking hours for today are over (rooms can be booked until {prettyTime(fromMinutes(POLICY.closeHour * 60))}).
+            </span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => router.push(`/rooms/${roomId}?date=${tomorrow}`, { scroll: false })}>
+              Book tomorrow instead
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-3">
           <label className="field">
             <span>Start</span>
-            <select className="input tnum" value={start} onChange={(e) => pickStart(e.target.value)} required>
+            <select className="input tnum" value={start} onChange={(e) => pickStart(e.target.value)} required disabled={dayOver}>
               <option value="">Choose</option>
               {times.slice(0, -1).map((t) => (
                 <option key={t} value={t} disabled={nowMinutes != null && toMinutes(t) <= nowMinutes}>
@@ -183,7 +198,7 @@ export function BookingForm({
           </label>
           <label className="field">
             <span>End</span>
-            <select className="input tnum" value={end} onChange={(e) => (setEnd(e.target.value), setConflict(null))} required>
+            <select className="input tnum" value={end} onChange={(e) => (setEnd(e.target.value), setConflict(null))} required disabled={dayOver}>
               <option value="">Choose</option>
               {times.slice(1).map((t) => (
                 <option key={t} value={t} disabled={!!start && toMinutes(t) <= toMinutes(start)}>

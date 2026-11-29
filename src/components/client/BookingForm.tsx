@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { CalendarCheck, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarCheck, CalendarX2, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/client";
 import { POLICY, prettyTime, timeOptions, toMinutes, fromMinutes } from "@/lib/constants";
 import { DayTimeline, type TimelineSlot } from "@/components/DayTimeline";
+
+const prettyDate = (d: string) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
 type Conflict = {
   error: string;
@@ -53,6 +56,12 @@ export function BookingForm({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [done, setDone] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Pop the "Room not available" dialog whenever the server reports a clash
+  useEffect(() => {
+    if (conflict && !dialogRef.current?.open) dialogRef.current?.showModal();
+  }, [conflict]);
 
   const validRange = start && end && toMinutes(end) > toMinutes(start);
   const overlaps = useMemo(
@@ -79,7 +88,7 @@ export function BookingForm({
     const r = await api("/api/bookings", { roomId, date, start, end, title, attendees: Number(attendees), purpose });
     setBusy(false);
     if (!r.ok) {
-      if (r.data.suggestions || r.data.conflict) setConflict(r.data as Conflict);
+      if (r.status === 409) setConflict({ ...(r.data as Conflict), error: r.error });
       else {
         setError(r.error);
         setFields(r.fields ?? {});
@@ -252,53 +261,114 @@ export function BookingForm({
         )}
 
         {conflict && (
-          <div role="alert" className="rounded-md border-2 border-stop bg-stop-soft p-4 grid gap-3">
-            <p className="font-bold text-stop">
-              Blocked: {conflict.error}
-              {conflict.conflict && (
-                <>
-                  {" "}
-                  ({prettyTime(conflict.conflict.start)} – {prettyTime(conflict.conflict.end)}, {conflict.conflict.status === "approved" ? "approved" : "awaiting approval"}).
-                </>
-              )}
-            </p>
-            {conflict.suggestions && conflict.suggestions.length > 0 && (
-              <div className="grid gap-1.5">
-                <p className="text-sm font-bold">Free times of the same length in this room:</p>
-                <div className="flex flex-wrap gap-2">
-                  {conflict.suggestions.map((s) => (
-                    <button
-                      key={s.start}
-                      type="button"
-                      className="btn btn-sm btn-ghost tnum"
-                      onClick={() => {
-                        setStart(s.start);
-                        setEnd(s.end);
-                        setConflict(null);
-                      }}
-                    >
-                      {prettyTime(s.start)} – {prettyTime(s.end)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {conflict.alternatives && conflict.alternatives.length > 0 && (
-              <div className="grid gap-1.5">
-                <p className="text-sm font-bold">Or a similar room that&apos;s free at your time:</p>
-                <ul className="flex flex-wrap gap-2">
-                  {conflict.alternatives.map((a) => (
-                    <li key={a.id}>
-                      <Link href={`/rooms/${a.id}?date=${date}&start=${start}&end=${end}`} className="btn btn-sm btn-ghost">
-                        {a.code} {a.name} ({a.capacity} seats)
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stop/40 bg-stop-soft px-3 py-2.5 text-sm">
+            <span className="font-bold text-stop">That time isn&apos;t available. Pick another time or room.</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialogRef.current?.showModal()}>
+              Show free options
+            </button>
           </div>
         )}
+
+        {/* "Room not available" pop-up: native <dialog> = focus trapped, Esc closes, announced by screen readers */}
+        <dialog
+          ref={dialogRef}
+          aria-labelledby="clash-title"
+          aria-describedby="clash-desc"
+          className="m-auto w-[calc(100%-2rem)] max-w-xl rounded-xl border-0 p-0 text-ink shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop:bg-ink/60"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) dialogRef.current?.close(); // click on the dimmed backdrop
+          }}
+        >
+          {conflict && (
+            <div className="grid gap-5 p-6 sm:p-7">
+              <div className="flex items-start gap-4">
+                <span aria-hidden className="grid place-items-center size-12 shrink-0 rounded-full bg-stop-soft text-stop">
+                  <CalendarX2 className="size-6" />
+                </span>
+                <div className="grid gap-1.5">
+                  <h2 id="clash-title" className="text-4xl">
+                    {conflict.conflict ? "Room not available" : "Time not available"}
+                  </h2>
+                  {!conflict.conflict ? (
+                    <p id="clash-desc" className="text-[1.02rem]">
+                      {conflict.error}. Please choose another time.
+                    </p>
+                  ) : (
+                  <p id="clash-desc" className="text-[1.02rem]">
+                    <strong>{roomName}</strong> is already {conflict.conflict?.status === "pending" ? "requested by someone else" : "booked"}
+                    {conflict.conflict ? (
+                      <>
+                        {" "}
+                        on <strong>{prettyDate(date)}</strong>,{" "}
+                        <strong className="tnum">
+                          {prettyTime(conflict.conflict.start)} – {prettyTime(conflict.conflict.end)}
+                        </strong>
+                      </>
+                    ) : null}
+                    . Please try another time or another room.
+                  </p>
+                  )}
+                </div>
+              </div>
+
+              {conflict.suggestions && conflict.suggestions.length > 0 && (
+                <section className="grid gap-2" aria-labelledby="clash-times">
+                  <h3 id="clash-times" className="text-xl">
+                    Free times in this room
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {conflict.suggestions.map((s) => (
+                      <button
+                        key={s.start}
+                        type="button"
+                        className="btn btn-ghost tnum"
+                        onClick={() => {
+                          setStart(s.start);
+                          setEnd(s.end);
+                          setConflict(null);
+                          dialogRef.current?.close();
+                        }}
+                      >
+                        {prettyTime(s.start)} – {prettyTime(s.end)}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {conflict.alternatives && conflict.alternatives.length > 0 && (
+                <section className="grid gap-2" aria-labelledby="clash-rooms">
+                  <h3 id="clash-rooms" className="text-xl">
+                    Similar rooms free at {prettyTime(start)} – {prettyTime(end)}
+                  </h3>
+                  <ul className="grid gap-2">
+                    {conflict.alternatives.map((a) => (
+                      <li key={a.id}>
+                        <Link
+                          href={`/rooms/${a.id}?date=${date}&start=${start}&end=${end}`}
+                          className="flex items-center gap-3 rounded-md border border-line px-3 py-2 hover:border-ink"
+                        >
+                          <span className="placard text-sm">{a.code}</span>
+                          <span className="flex-1 font-bold">{a.name}</span>
+                          <span className="text-sm text-muted tnum">{a.capacity} seats</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                <Link href={`/rooms?date=${date}&from=${start}&to=${end}`} className="btn btn-ghost">
+                  See all free rooms
+                </Link>
+                <button type="button" className="btn btn-primary" autoFocus onClick={() => dialogRef.current?.close()}>
+                  Choose another time
+                </button>
+              </div>
+            </div>
+          )}
+        </dialog>
 
         <button className="btn btn-primary" disabled={!loggedIn || busy || !validRange || !title || !attendees}>
           {busy ? "Sending request…" : "Send booking request"}

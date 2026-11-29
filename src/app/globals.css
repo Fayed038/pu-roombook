@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+/*
+  Design language: campus wayfinding signage in Presidency University's colours
+  (royal blue + crimson from the university crest). Room codes are set like door
+  placards, timetables read like a departures board, and amber is reserved for
+  things waiting on a decision.
+*/
+@theme {
+  --color-ink: #13336b;        /* PU navy: text, header, approved slots */
+  --color-ink-soft: #1d4f9c;   /* PU royal blue: hovers, links */
+  --color-brand: #c1272d;      /* PU crimson: main calls to action */
+  --color-brand-dark: #9e1f24;
+  --color-paper: #f6f7f9;      /* cool off-white page */
+  --color-card: #ffffff;
+  --color-line: #dde2ea;       /* hairlines and borders */
+  --color-muted: #5a6478;      /* secondary text (AA on paper) */
+  --color-signal: #f2b300;     /* pending — awaiting a decision */
+  --color-signal-soft: #fff4cc;
+  --color-free: #18875c;       /* available */
+  --color-free-soft: #e3f4ec;
+  --color-stop: #c4372d;       /* rejected, errors, destructive */
+  --color-stop-soft: #fbe7e5;
+
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-placard), "Arial Narrow", sans-serif;
+
+  --radius-plate: 6px;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.005em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-signal);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-signal-soft);
+  }
+}
+
+@layer components {
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 2.5rem; padding: 0 1.1rem; border-radius: var(--radius-plate);
+    font-weight: 700; font-size: .95rem; white-space: nowrap;
+    transition: background-color .15s, border-color .15s, color .15s;
+    cursor: pointer;
+  }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-primary { background: var(--color-ink); color: #fff; }
+  .btn-brand { background: var(--color-brand); color: #fff; }
+  .btn-brand:hover:not(:disabled) { background: var(--color-brand-dark); }
+  .btn-primary:hover:not(:disabled) { background: var(--color-ink-soft); }
+  .btn-ghost { border: 1.5px solid var(--color-line); background: var(--color-card); color: var(--color-ink); }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--color-ink); }
+  .btn-approve { background: var(--color-free); color: #fff; }
+  .btn-approve:hover:not(:disabled) { background: #12704b; }
+  .btn-danger { border: 1.5px solid var(--color-stop); color: var(--color-stop); background: var(--color-card); }
+  .btn-danger:hover:not(:disabled) { background: var(--color-stop-soft); }
+  .btn-sm { min-height: 2rem; padding: 0 .75rem; font-size: .85rem; }
+
+  .field { display: grid; gap: .35rem; }
+  .field > span { font-weight: 700; font-size: .9rem; }
+  .input {
+    width: 100%; min-height: 2.6rem; padding: .5rem .75rem;
+    border: 1.5px solid var(--color-line); border-radius: var(--radius-plate);
+    background: var(--color-card); color: var(--color-ink);
+  }
+  .input:focus { outline: none; border-color: var(--color-ink); box-shadow: 0 0 0 3px var(--color-signal-soft); }
+  .input[aria-invalid="true"] { border-color: var(--color-stop); }
+  .hint { font-size: .83rem; color: var(--color-muted); }
+  .err { font-size: .83rem; color: var(--color-stop); font-weight: 700; }
+
+  .panel { background: var(--color-card); border: 1px solid var(--color-line); border-radius: 10px; }
+
+  /* The door-placard room code */
+  .placard {
+    font-family: var(--font-display); font-weight: 700; letter-spacing: .02em;
+    background: var(--color-ink); color: #fff; border-radius: var(--radius-plate);
+    padding: .15rem .55rem; line-height: 1.25;
+  }
+
+  /* Pending slots are hatched so they read as "not final" even without colour */
+  .hatch {
+    background-color: var(--color-signal);
+    background-image: repeating-linear-gradient(135deg, rgba(20,33,61,.22) 0 2px, transparent 2px 7px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}

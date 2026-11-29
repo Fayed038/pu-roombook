@@ -6,7 +6,7 @@ Built for **WebFusion 2026 (Hackathon 2.0)** by the PU Cyber Security Club, Dept
 
 | | |
 |---|---|
-| **Live site** | https://YOUR-DEPLOYMENT.vercel.app |
+| **Live site** | https://pu-roombook.vercel.app |
 | **Demo video** | YOUR-VIDEO-LINK |
 | **Team** | Fayed (team lead) and Shimul |
 
@@ -127,7 +127,7 @@ npm run dev                     # http://localhost:3000
 Run the end-to-end check (40 tests covering all 8 demo steps and the security controls) against any deployment:
 
 ```bash
-BASE_URL=https://YOUR-DEPLOYMENT.vercel.app node scripts/smoke-test.mjs
+BASE_URL=https://pu-roombook.vercel.app node scripts/smoke-test.mjs
 ```
 
 ## Deploy (about 10 minutes)

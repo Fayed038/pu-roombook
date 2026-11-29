@@ -34,7 +34,7 @@ You can also register a new user account at `/register`. Admin accounts can't be
 | **Login & roles**: separate User and Admin; users can't open admin pages or APIs | Server-side sessions plus a role check in every admin page (`requireAdmin`) and every admin API (`apiAdmin`). Users get a real **HTTP 403**, and the attempt is logged. |
 | **Room search**: browse and filter classrooms, labs, seminar rooms; see booked times | `/rooms`: filter by date, *free between* time range, type, building, seats and facility. Every room shows a timeline of booked and pending slots. |
 | **No overlaps**: server rejects clashes with Pending/Approved | A PostgreSQL **exclusion constraint** (`bookings_no_overlap`), plus a friendly pre-check that suggests free slots and alternative rooms. |
-| **≥1 dedicated security feature** | Brute-force **account lockout** and **Security Centre** with a tamper-proof audit log, plus the 8 other protections listed below. |
+| **≥1 dedicated security feature** | Brute-force **account lockout** (attacker-proof: per network + per account) and **Security Centre** with a tamper-proof audit log, plus the 8 other protections listed below. |
 | **Real database, live on HTTPS** | PostgreSQL (Supabase), deployed on Vercel. Seed data: **14 rooms, 19 bookings, 4 users**. |
 
 ### Demo steps (as shown in the video)
@@ -55,7 +55,7 @@ You can also register a new user account at `/register`. Admin accounts can't be
 |---|---|
 | Password storage | bcrypt, cost 12. Policy: 8+ chars, upper, lower, number, and must not contain the email name. |
 | Sessions | 256-bit random token in an `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` cookie. Only its **SHA-256 hash** is stored, so a database leak can't be replayed. Sessions are revocable (*sign out other devices*, suspension, password change). A new session is created on every login (no session fixation). |
-| Brute force | **5 failed logins → 15-minute account lockout**, plus per-network rate limits on login and register, stored in Postgres so they work across serverless instances. Admin can unlock. |
+| Brute force | **5 failed logins from one network → that account is locked on that network for 15 min**, so an attacker can't lock the real owner out (lockout-DoS protection). **30 failures from anywhere in an hour → locked everywhere.** Plus per-network rate limits on login and register, stored in Postgres so they work across serverless instances. Admin can unlock. |
 | Account enumeration | Same generic error for unknown email and wrong password. A dummy bcrypt compare keeps response times equal. |
 | Authorization (RBAC) | Role checked on the server for every admin page and API. IDOR-safe: users can only touch rows where `user_id` is their own. |
 | Double booking | `EXCLUDE USING gist (room_id WITH =, tstzrange(start,end) WITH &&) WHERE status IN ('pending','approved')`. Tested: 5 simultaneous requests for the same slot give exactly 1 success and 4 rejections. |

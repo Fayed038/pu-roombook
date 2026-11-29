@@ -135,7 +135,7 @@ const page = await user("/bookings");
 check("script tag is escaped in page", !page.data.includes("<script>alert(1)</script>"));
 const victim = client();
 for (let i = 0; i < 5; i++) r = await victim("/api/auth/login", { method: "POST", body: { email: "nusrat@pu.edu.bd", password: "wrong-" + i } });
-check("5th wrong password locks account (423)", r.status === 423, JSON.stringify(r.data));
+check("5th wrong password locks the account on this network (423)", r.status === 423, JSON.stringify(r.data));
 r = await victim("/api/auth/login", { method: "POST", body: { email: "nusrat@pu.edu.bd", password: "User@2026" } });
 check("even the right password is refused while locked", r.status === 423);
 r = await anon("/api/auth/login", { method: "POST", body: { email: "nobody@pu.edu.bd", password: "x" } });
@@ -160,6 +160,8 @@ r = await anon(`/rooms/${roomId}/sign`);
 check("printable QR door sign", r.status === 200 && r.data.includes("data:image/png;base64"));
 r = await admin("/admin/security");
 check("security centre shows lockout", r.status === 200 && r.data.includes("Account locked"));
+r = await admin("/admin/users");
+check("users page shows the network lock", r.status === 200 && r.data.includes("Locked on 1 network"));
 r = await admin(`/api/admin/users/${"00000000-0000-0000-0000-000000000000"}`, { method: "POST", body: { action: "unlock" } });
 check("unlock unknown user -> 404", r.status === 404);
 

@@ -24,6 +24,7 @@ export const POST = safe(async (req: NextRequest, ctx: { params: Promise<{ id: s
 
   if (action === "unlock") {
     await sql`update users set failed_logins = 0, locked_until = null where id = ${id}`;
+    await sql`delete from rate_limits where key like ${"loginfail:" + id + "%"}`; // network locks too
     await audit({ action: "user.unlocked", actorId: g.user.id, targetType: "user", targetId: id, ip: clientIp(req) });
   } else if (action === "deactivate") {
     await sql`update users set is_active = false where id = ${id}`;

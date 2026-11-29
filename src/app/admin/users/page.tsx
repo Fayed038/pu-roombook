@@ -10,10 +10,12 @@ export const metadata: Metadata = { title: "Users" };
 export default async function AdminUsersPage() {
   const admin = await requireAdmin("/admin/users");
   const users = await sql<
-    { id: string; name: string; email: string; role: string; account_type: string; club_name: string | null; department: string | null; is_active: boolean; locked_until: Date | null; failed_logins: number; last_login_at: Date | null; bookings: number }[]
+    { id: string; name: string; email: string; role: string; account_type: string; club_name: string | null; department: string | null; is_active: boolean; locked_until: Date | null; failed_logins: number; last_login_at: Date | null; bookings: number; net_locks: number }[]
   >`
     select u.id, u.name, u.email, u.role, u.account_type, u.club_name, u.department, u.is_active, u.locked_until, u.failed_logins, u.last_login_at,
-      (select count(*)::int from bookings b where b.user_id = u.id) as bookings
+      (select count(*)::int from bookings b where b.user_id = u.id) as bookings,
+      (select count(*)::int from rate_limits r where r.key like 'loginfail:' || u.id || ':%'
+         and r.count >= 5 and r.window_start > now() - interval '15 minutes') as net_locks
     from users u order by u.role desc, u.created_at desc limit 500`;
   const now = Date.now();
 
@@ -40,7 +42,8 @@ export default async function AdminUsersPage() {
           </thead>
           <tbody className="divide-y divide-line">
             {users.map((u) => {
-              const locked = u.locked_until && u.locked_until.getTime() > now;
+              const lockedEverywhere = !!u.locked_until && u.locked_until.getTime() > now;
+              const locked = lockedEverywhere || u.net_locks > 0;
               return (
                 <tr key={u.id}>
                   <td className="px-4 py-3">
@@ -59,7 +62,9 @@ export default async function AdminUsersPage() {
                     {!u.is_active ? (
                       <span className="font-bold text-stop">Suspended</span>
                     ) : locked ? (
-                      <span className="font-bold text-ink bg-signal-soft border border-signal rounded-full px-2 py-0.5">Locked</span>
+                      <span className="font-bold text-ink bg-signal-soft border border-signal rounded-full px-2 py-0.5">
+                        {lockedEverywhere ? "Locked" : `Locked on ${u.net_locks} network${u.net_locks > 1 ? "s" : ""}`}
+                      </span>
                     ) : (
                       <span className="text-free font-bold">Active</span>
                     )}

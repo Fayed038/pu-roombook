@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "How we protect your data" };
 
 const ITEMS: [string, string][] = [
-  ["Your password", "We store only a bcrypt hash (cost 12), never the password itself. Five wrong attempts lock the account for 15 minutes, and sign-in attempts are rate-limited per network."],
+  ["Your password", "We store only a bcrypt hash (cost 12), never the password itself. Five wrong attempts lock the account for 15 minutes on the network they came from, so someone else can't lock you out by guessing; many wrong attempts from different places lock it everywhere."],
   ["Your session", "After you log in, your browser holds a random 256-bit token in a cookie that scripts can't read, that only travels over HTTPS, and that other sites can't send. We keep only a hash of it, so you can sign out other devices instantly from your account page."],
   ["Who can do what", "Students, clubs and faculty can only see and change their own bookings. Approving, rejecting and managing rooms is limited to Facilities Office administrators, and that is checked on the server for every page and every request. Blocked attempts are logged."],
   ["What others see", "Room schedules show when a room is taken, never who booked it. The lobby board and door signs show times only."],

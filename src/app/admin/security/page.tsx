@@ -52,7 +52,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     sql<{ failed: number; locked: number; forbidden: number; conflicts: number; limited: number; sessions: number }[]>`
       select
         (select count(*)::int from audit_logs where action = 'auth.login_failed' and created_at > now() - interval '24 hours') as failed,
-        (select count(*)::int from users where locked_until > now()) as locked,
+        (select count(*)::int from users u where u.locked_until > now() or exists (
+           select 1 from rate_limits r where r.key like 'loginfail:' || u.id || ':%' and r.count >= 5
+             and r.window_start > now() - interval '15 minutes')) as locked,
         (select count(*)::int from audit_logs where action = 'security.forbidden' and created_at > now() - interval '24 hours') as forbidden,
         (select count(*)::int from audit_logs where action = 'booking.conflict_blocked' and created_at > now() - interval '24 hours') as conflicts,
         (select count(*)::int from audit_logs where action = 'auth.rate_limited' and created_at > now() - interval '24 hours') as limited,
@@ -75,7 +77,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     ["Passwords hashed with bcrypt (cost 12)", "Plain passwords are never stored or logged."],
     ["Server-side sessions in HttpOnly, Secure, SameSite cookies", "Tokens are 256-bit random; only their SHA-256 hash is in the database, so they can be revoked instantly."],
     ["Role checks on every admin page and API", "Users get HTTP 403, and the attempt is logged here."],
-    ["Brute-force lockout", "5 wrong passwords locks the account for 15 minutes; logins are also rate-limited per network."],
+    ["Brute-force lockout that attackers can't abuse", "5 wrong passwords lock the account only for the network they came from, so an attacker can't lock the real owner out. 30 from anywhere lock it everywhere for 15 minutes."],
     ["Double bookings impossible", "A PostgreSQL exclusion constraint rejects overlapping Pending/Approved slots, even under simultaneous requests."],
     ["CSRF protection", "Every change must come from this site's own origin."],
     ["Strict Content-Security-Policy with per-request nonce", "Blocks injected scripts (XSS) and clickjacking; HSTS forces HTTPS."],

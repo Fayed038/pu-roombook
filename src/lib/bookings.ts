@@ -196,6 +196,11 @@ export async function createBooking(input: {
   if (active >= POLICY.maxActivePerUser)
     return { ok: false, status: 429, error: `You already have ${active} upcoming bookings (limit ${POLICY.maxActivePerUser}). Cancel one first.` };
 
+  // If the room itself is taken, say so first: that's the clash people need to see.
+  const roomTaken = await sql`
+    select 1 from bookings where room_id = ${room.id} and status in ('pending','approved')
+      and tstzrange(start_time, end_time, '[)') && tstzrange(${times.start}, ${times.end}, '[)') limit 1`;
+
   // A person can't be in two rooms at once. Tell them exactly which booking is in the way
   // and offer times in this room that are free for the room AND for them.
   const [own] = await sql<{ id: string; title: string; status: string; start_time: Date; end_time: Date; code: string; room_name: string }[]>`
@@ -204,7 +209,7 @@ export async function createBooking(input: {
     where b.user_id = ${input.userId} and b.status in ('pending','approved')
       and tstzrange(b.start_time, b.end_time, '[)') && tstzrange(${times.start}, ${times.end}, '[)')
     order by b.start_time limit 1`;
-  if (own) {
+  if (own && !roomTaken.length) {
     const [from, to] = dayBounds(input.date);
     const mine = await sql<Slot[]>`
       select id, room_id, start_time, end_time, status from bookings
@@ -240,6 +245,8 @@ export async function createBooking(input: {
       alternatives: await alternativeRooms(room, times.start, times.end, input.attendees),
     };
   };
+
+  if (roomTaken.length) return conflictResponse();
 
   try {
     // The exclusion constraint in the database is the final word: even two

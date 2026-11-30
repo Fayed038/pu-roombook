@@ -7,7 +7,6 @@ Built for **WebFusion 2026 (Hackathon 2.0)** by the PU Cyber Security Club, Dept
 | | |
 |---|---|
 | **Live site** | https://pu-roombook.vercel.app |
-| **Demo video** | YOUR-VIDEO-LINK |
 | **Team** | Md. Hammad Ullah Fayed (team lead) and Md. Majharul Islam Shimul |
 
 ---

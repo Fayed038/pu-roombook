@@ -13,6 +13,7 @@ const prettyDate = (d: string) =>
 type Conflict = {
   error: string;
   conflict?: { start: string; end: string; status: string };
+  ownBooking?: { id: string; title: string; status: string; code: string; roomName: string; start: string; end: string };
   suggestions?: { start: string; end: string }[];
   alternatives?: { id: string; code: string; name: string; building: string; capacity: number }[];
 };
@@ -262,7 +263,11 @@ export function BookingForm({
 
         {conflict && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stop/40 bg-stop-soft px-3 py-2.5 text-sm">
-            <span className="font-bold text-stop">That time isn&apos;t available. Pick another time or room.</span>
+            <span className="font-bold text-stop">
+              {conflict.ownBooking
+                ? `You already have room ${conflict.ownBooking.code} booked at this time. Pick another time.`
+                : "That time isn't available. Pick another time or room."}
+            </span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialogRef.current?.showModal()}>
               Show free options
             </button>
@@ -287,9 +292,29 @@ export function BookingForm({
                 </span>
                 <div className="grid gap-1.5">
                   <h2 id="clash-title" className="text-4xl">
-                    {conflict.conflict ? "Room not available" : "Time not available"}
+                    {conflict.ownBooking ? "You're already booked at this time" : conflict.conflict ? "Room not available" : "Time not available"}
                   </h2>
-                  {!conflict.conflict ? (
+                  {conflict.ownBooking ? (
+                    <div id="clash-desc" className="grid gap-3 text-[1.02rem]">
+                      <p>
+                        You already have{" "}
+                        <strong>
+                          {conflict.ownBooking.roomName.includes(conflict.ownBooking.code)
+                            ? conflict.ownBooking.roomName
+                            : `${conflict.ownBooking.code} ${conflict.ownBooking.roomName}`}
+                        </strong>{" "}
+                        on <strong>{prettyDate(date)}</strong>,{" "}
+                        <strong className="tnum">
+                          {prettyTime(conflict.ownBooking.start)} – {prettyTime(conflict.ownBooking.end)}
+                        </strong>{" "}
+                        ({conflict.ownBooking.status === "pending" ? "awaiting approval" : "approved"}).
+                      </p>
+                      <p className="rounded-md bg-signal-soft border border-signal px-3 py-2 text-sm">
+                        One account can hold only one room at a time, so nobody can block several rooms they can&apos;t use at once. To book this
+                        room for that time, cancel the other booking first. If your event really needs two rooms, contact the Facilities Office.
+                      </p>
+                    </div>
+                  ) : !conflict.conflict ? (
                     <p id="clash-desc" className="text-[1.02rem]">
                       {conflict.error}. Please choose another time.
                     </p>
@@ -314,7 +339,7 @@ export function BookingForm({
               {conflict.suggestions && conflict.suggestions.length > 0 && (
                 <section className="grid gap-2" aria-labelledby="clash-times">
                   <h3 id="clash-times" className="text-xl">
-                    Free times in this room
+                    {conflict.ownBooking ? "Times that work for you in this room" : "Free times in this room"}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {conflict.suggestions.map((s) => (
@@ -359,9 +384,15 @@ export function BookingForm({
               )}
 
               <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-                <Link href={`/rooms?date=${date}&from=${start}&to=${end}`} className="btn btn-ghost">
-                  See all free rooms
-                </Link>
+                {conflict.ownBooking ? (
+                  <Link href="/bookings" className="btn btn-ghost">
+                    Open My bookings
+                  </Link>
+                ) : (
+                  <Link href={`/rooms?date=${date}&from=${start}&to=${end}`} className="btn btn-ghost">
+                    See all free rooms
+                  </Link>
+                )}
                 <button type="button" className="btn btn-primary" autoFocus onClick={() => dialogRef.current?.close()}>
                   Choose another time
                 </button>

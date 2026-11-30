@@ -162,7 +162,15 @@ export function checkTimeRules(date: string, start: string, end: string): { erro
 
 export type CreateResult =
   | { ok: true; id: string }
-  | { ok: false; status: number; error: string; conflict?: { start: string; end: string; status: string }; suggestions?: { start: string; end: string }[]; alternatives?: Awaited<ReturnType<typeof alternativeRooms>> };
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      conflict?: { start: string; end: string; status: string };
+      ownBooking?: { id: string; title: string; status: string; code: string; roomName: string; start: string; end: string };
+      suggestions?: { start: string; end: string }[];
+      alternatives?: Awaited<ReturnType<typeof alternativeRooms>>;
+    };
 
 export async function createBooking(input: {
   userId: string;
@@ -188,11 +196,36 @@ export async function createBooking(input: {
   if (active >= POLICY.maxActivePerUser)
     return { ok: false, status: 429, error: `You already have ${active} upcoming bookings (limit ${POLICY.maxActivePerUser}). Cancel one first.` };
 
-  // A person can't be in two rooms at once
-  const own = await sql`
-    select 1 from bookings where user_id = ${input.userId} and status in ('pending','approved')
-      and tstzrange(start_time, end_time, '[)') && tstzrange(${times.start}, ${times.end}, '[)') limit 1`;
-  if (own.length) return { ok: false, status: 409, error: "You already have another booking at this time" };
+  // A person can't be in two rooms at once. Tell them exactly which booking is in the way
+  // and offer times in this room that are free for the room AND for them.
+  const [own] = await sql<{ id: string; title: string; status: string; start_time: Date; end_time: Date; code: string; room_name: string }[]>`
+    select b.id, b.title, b.status, b.start_time, b.end_time, r.code, r.name as room_name
+    from bookings b join rooms r on r.id = b.room_id
+    where b.user_id = ${input.userId} and b.status in ('pending','approved')
+      and tstzrange(b.start_time, b.end_time, '[)') && tstzrange(${times.start}, ${times.end}, '[)')
+    order by b.start_time limit 1`;
+  if (own) {
+    const [from, to] = dayBounds(input.date);
+    const mine = await sql<Slot[]>`
+      select id, room_id, start_time, end_time, status from bookings
+      where user_id = ${input.userId} and status in ('pending','approved') and start_time < ${to} and end_time > ${from}`;
+    const roomBusy = (await daySlots([room.id], input.date)).get(room.id) ?? [];
+    return {
+      ok: false,
+      status: 409,
+      error: "You already have another booking at this time",
+      ownBooking: {
+        id: own.id,
+        title: own.title,
+        status: own.status,
+        code: own.code,
+        roomName: own.room_name,
+        start: dhakaTime(own.start_time),
+        end: dhakaTime(own.end_time),
+      },
+      suggestions: suggestSlots([...roomBusy, ...mine], input.date, toMinutes(input.end) - toMinutes(input.start), input.start),
+    };
+  }
 
   const conflictResponse = async (): Promise<CreateResult> => {
     const slots = (await daySlots([room.id], input.date)).get(room.id) ?? [];

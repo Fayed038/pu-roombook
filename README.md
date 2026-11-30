@@ -35,7 +35,7 @@ You can also register a new user account at `/register`. Admin accounts can't be
 | **Room search**: browse and filter classrooms, labs, seminar rooms; see booked times | `/rooms`: filter by date, *free between* time range, type, building, seats and facility. Every room shows a timeline of booked and pending slots. |
 | **No overlaps**: server rejects clashes with Pending/Approved | A PostgreSQL **exclusion constraint** (`bookings_no_overlap`), plus a friendly pre-check that suggests free slots and alternative rooms. |
 | **≥1 dedicated security feature** | Brute-force **account lockout** (attacker-proof: per network + per account) and **Security Centre** with a tamper-proof audit log, plus the 8 other protections listed below. |
-| **Real database, live on HTTPS** | PostgreSQL (Supabase), deployed on Vercel. Seed data: **14 rooms, 19 bookings, 4 users**. |
+| **Real database, live on HTTPS** | PostgreSQL (Supabase), deployed on Vercel. Seed data: **18 real PU rooms (from a campus walk-through), 19 bookings, 4 users**. |
 
 ### Demo steps (as shown in the video)
 1. **Register & log in as User**: `/register` with a live password-strength meter.

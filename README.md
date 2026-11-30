@@ -8,7 +8,7 @@ Built for **WebFusion 2026 (Hackathon 2.0)** by the PU Cyber Security Club, Dept
 |---|---|
 | **Live site** | https://pu-roombook.vercel.app |
 | **Demo video** | YOUR-VIDEO-LINK |
-| **Team** | Fayed (team lead) and Shimul |
+| **Team** | Md. Hammad Ullah Fayed (team lead) and Md. Majharul Islam Shimul |
 
 ---
 
@@ -23,7 +23,7 @@ Built for **WebFusion 2026 (Hackathon 2.0)** by the PU Cyber Security Club, Dept
 
 You can also register a new user account at `/register`. Admin accounts can't be self-registered.
 
-> Tip for judges: enter a wrong password 5 times for `nusrat@pu.edu.bd` to see the brute-force lockout. Then log in as admin and unlock her from **Users**.
+> Tip for judges: to see the brute-force lockout, enter a wrong password 5 times for `tanvir@pu.edu.bd` (please keep `nusrat@pu.edu.bd` for normal testing). Then log in as admin and unlock him from **Users**.
 
 ---
 
@@ -41,7 +41,7 @@ You can also register a new user account at `/register`. Admin accounts can't be
 1. **Register & log in as User**: `/register` with a live password-strength meter.
 2. **Search & check room slots**: `/rooms`. Pick a day and *free between* time; the timelines show booked (navy) and awaiting approval (hatched yellow).
 3. **Request a booking**: open a room, pick a time, send the request.
-4. **Overlap blocked**: request an overlapping time. The server refuses with **409**, shows the clashing slot, offers free times of the same length, and suggests similar free rooms.
+4. **Overlap blocked**: request an overlapping time (e.g. Classroom 324 tomorrow 9:30–10:30, which clashes with 8:30–10:00). The server refuses with **409** and a *Room not available* pop-up shows the clashing slot, free times of the same length, and similar free rooms.
 5. **Approve as Admin**: `/admin` lists requests soonest-first, each with that room's day timeline. Approve, or reject with a reason; the user is notified.
 6. **View & cancel**: `/bookings` shows updates, upcoming and past bookings, cancel, and *Add to calendar*.
 7. **Security feature**: open `/admin` as a user (403, logged); lock an account with 5 wrong passwords; review it all in `/admin/security`.
@@ -72,7 +72,8 @@ You can also register a new user account at `/register`. Admin accounts can't be
 
 ## Bonus features
 
-- **Smart conflict resolution**: when a slot is taken, the app offers the nearest free slots of the same length, and similar rooms (same type, enough seats) that are free at the requested time.
+- **Smart conflict resolution**: when a slot is taken, a pop-up offers the nearest free slots of the same length, and similar rooms (same type, enough seats) that are free at the requested time. One click rebooks.
+- **No room hoarding**: one person can't hold two rooms at the same time. The pop-up names the booking that's in the way and offers times that suit both the room and the user.
 - **"Free between" search**: find every room free for a specific time window.
 - **QR door signs**: a printable A4 sign per room. Scan it at the door to see today's schedule and book.
 - **Live lobby board** (`/board`): every room today with *Free now / In use until*, auto-refreshing for a TV screen. It shows times only, never who booked.
@@ -124,7 +125,7 @@ npm run dev                     # http://localhost:3000
 
 `npm run db:setup -- --reset` wipes and reloads the demo data. Booking dates are generated relative to today, so the demo always looks current.
 
-Run the end-to-end check (40 tests covering all 8 demo steps and the security controls) against any deployment:
+Run the end-to-end check (41 tests covering all 8 demo steps and the security controls) against any deployment:
 
 ```bash
 BASE_URL=https://pu-roombook.vercel.app node scripts/smoke-test.mjs
@@ -135,14 +136,14 @@ BASE_URL=https://pu-roombook.vercel.app node scripts/smoke-test.mjs
 1. Create a Supabase project. Copy **Connect → Transaction pooler** URI (port 6543).
 2. Run `npm run db:setup` once with that `DATABASE_URL`.
 3. Import the GitHub repo in Vercel. Add the env vars `DATABASE_URL` and `APP_URL`, then deploy.
-4. For the real university rollout, also set `ALLOWED_EMAIL_DOMAINS=pu.edu.bd`, change the admin password, and replace the demo rooms with the real room list from **Admin → Rooms**.
+4. For the real university rollout, also set `ALLOWED_EMAIL_DOMAINS=pu.edu.bd`, change the admin password and the database password, and confirm each room's seats and facilities with the Facilities Office in **Admin → Rooms** (the 18 rooms are real; seat counts are estimates).
 
 ## Project structure
 
 ```
 db/schema.sql              tables, constraints, RLS, audit trigger
 scripts/db-setup.mjs       schema + demo seed
-scripts/smoke-test.mjs     40 end-to-end checks
+scripts/smoke-test.mjs     41 end-to-end checks
 src/proxy.ts               CSP nonce + login redirect
 src/lib/                   auth, db, booking rules, validation, security helpers
 src/app/api/               JSON APIs (auth, bookings, admin)
